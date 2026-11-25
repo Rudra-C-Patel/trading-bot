@@ -1,4 +1,36 @@
-# Project status — as of 2026-07-18
+# Project status — as of 2026-11-24
+
+## 0. Paper portfolio (PAPER_PLAN_2026-11.md) — BUILT 2026-11-24
+
+Four sleeves on the Alpaca **paper** account ($100K, `portfolio/`), run on
+GitHub Actions (`.github/workflows/paper-stocks.yml`, `paper-btc.yml`):
+
+| Sleeve | Rule (fixed, pre-registered) | Schedule | State on 2026-11-24 |
+|---|---|---|---|
+| QQQ trend 30% | hold QQQ when the 15:50 price > SMA200 (SMA includes the latest price) | weekdays 15:50 ET | CASH (637.60 < SMA200 682.42) |
+| US 12-1 momentum 40% | last trading day: price>$5, 50d $vol>$50M, top decile by 12-1 (cap 30), equal weight | 15:50 ET on the last trading day of the month | first rebalance **2026-11-30** |
+| BTC trend 15% | hold BTC/USD when price > price 365 days ago | daily 00:10 UTC | CASH (59.4K < 87.8K) |
+| Wheel 15% | existing `wheel_bot.py`, unchanged; sleeve ceiling = 15% of equity in collateral | weekdays 15:50 ET (same job) | no position (KO signal, no liquid strike; INTC vol 122% > 60% ceiling) |
+
+- Logs (append-only, committed by the bot): `logs/trades.csv`,
+  `logs/daily_equity.csv` (per sleeve + total + QQQ/SPY/BTC buy-and-hold +
+  equal-weight eligible universe), `logs/wheel_bot_trades.csv`. Ledger state: `state/`.
+- Idempotency: deterministic `client_order_id` per sleeve/date/symbol/side,
+  broker-side adoption of known orders, ledger-vs-broker position check
+  (refuses to trade on mismatch), each component marked "checked" before it trades.
+- Pre-flight: `python validate_config.py` (35/35 PASS 2026-11-24). Tests: 68 pass.
+- P&L: `python -m portfolio.run status` or `logs/daily_equity.csv`.
+- Review gates: 3-month hygiene check ~2026-02-24; **6-month PASS/FAIL ~2026-05-24**
+  (Sharpe > benchmark AND MaxDD ≤ benchmark MaxDD + 10 pts, per sleeve).
+- Open questions for the owner: (a) the BTC sleeve uses the plan's 365-day
+  lookback, but research sweep.py tested `shift(252)` on 365-day BTC data;
+  (b) the plan names no benchmark for the wheel sleeve; (c) the pre-existing
+  wheel_bot behaviour records a short put in state when the order is placed,
+  not when it fills.
+
+---
+
+# Earlier status — as of 2026-07-18
 
 One-paragraph version: **every directional strategy tested so far has failed
 walk-forward validation and is parked.** The only strategy still standing is

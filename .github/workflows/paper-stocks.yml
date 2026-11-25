@@ -1,0 +1,56 @@
+# Paper portfolio -- stocks (PAPER_PLAN_2026-11.md). Alpaca PAPER only.
+# One job per weekday at 15:50 ET:
+#   * QQQ SMA200 trend check (30%)
+#   * US 12-1 momentum rebalance (40%), on the last trading day of the month
+#     only (the runner checks the Alpaca calendar)
+#   * the existing wheel_bot (15%)
+#   * the daily_equity row (per sleeve, total, benchmarks)
+# GitHub cron runs in UTC with no DST, and scheduled runs often start
+# 5-30 min late. So the job fires at 15:20 ET (EDT and EST twins, plus a
+# :35 backup). The runner precomputes, sleeps to 15:50 ET, exits at once on
+# the wrong-DST twin, and is idempotent, so the backup re-run never trades.
+name: paper-stocks
+on:
+  schedule:
+    - cron: "20 19 * * 1-5"   # 15:20 EDT
+    - cron: "20 20 * * 1-5"   # 15:20 EST
+    - cron: "35 19 * * 1-5"   # backup (EDT)
+    - cron: "35 20 * * 1-5"   # backup (EST)
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run (sandboxed state, no orders)"
+        type: boolean
+        default: true
+permissions:
+  contents: write
+concurrency:
+  group: alpaca-paper
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Run stocks sleeves (paper)
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          ALPACA_BASE_URL: ${{ secrets.ALPACA_BASE_URL }}
+        run: python -m portfolio.run stocks ${{ inputs.dry_run && '--dry-run' || '' }}
+      - name: Commit logs + state back to the repo
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add logs state
+          git diff --cached --quiet && exit 0
+          git commit -m "paper: stocks run $(date -u +%Y-%m-%dT%H:%MZ)"
+          for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 5; done
+          exit 1

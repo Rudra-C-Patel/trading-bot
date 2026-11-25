@@ -262,12 +262,29 @@ class AlpacaBroker:
                                f"{r.text[:200]}")
 
     def place_market(self, symbol: str, qty: float, side: str,
-                     asset: str = "stock") -> dict:
-        """Market order; crypto uses gtc (day is rejected for crypto)."""
-        return self._post("/v2/orders", {
-            "symbol": symbol, "qty": str(qty), "side": side.lower(),
-            "type": "market",
-            "time_in_force": "gtc" if asset == "crypto" else "day"})
+                     asset: str = "stock",
+                     client_order_id: str | None = None) -> dict:
+        """Market order; crypto uses gtc (day is rejected for crypto).
+        `client_order_id` makes the order idempotent: Alpaca rejects a
+        second order carrying the same id."""
+        payload = {"symbol": symbol, "qty": str(qty), "side": side.lower(),
+                   "type": "market",
+                   "time_in_force": "gtc" if asset == "crypto" else "day"}
+        if client_order_id:
+            payload["client_order_id"] = client_order_id
+        return self._post("/v2/orders", payload)
+
+    def order_by_client_id(self, client_order_id: str) -> dict | None:
+        """The order carrying `client_order_id`, or None if none exists."""
+        r = self.session.get(self.base + "/v2/orders:by_client_order_id",
+                             params={"client_order_id": client_order_id},
+                             timeout=TIMEOUT_S)
+        if r.status_code == 404:
+            return None
+        if r.status_code != 200:
+            raise RuntimeError(f"Alpaca order lookup -> {r.status_code}: "
+                               f"{r.text[:200]}")
+        return r.json()
 
     def place_stop(self, symbol: str, qty: float, side: str,
                    stop_price: float, asset: str = "stock") -> dict:

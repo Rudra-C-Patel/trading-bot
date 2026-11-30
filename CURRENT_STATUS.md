@@ -20,13 +20,16 @@ GitHub Actions (`.github/workflows/paper-stocks.yml`, `paper-btc.yml`):
   (refuses to trade on mismatch), each component marked "checked" before it trades.
 - Pre-flight: `python validate_config.py` (35/35 PASS 2026-11-24). Tests: 72 pass.
 - P&L: `python -m portfolio.run status` or `logs/daily_equity.csv`.
-- Review gates: 3-month hygiene check ~2026-02-24; **6-month PASS/FAIL ~2026-05-24**
-  (Sharpe > benchmark AND MaxDD ≤ benchmark MaxDD + 10 pts, per sleeve).
+- Review gates (counted from the first live run, 2026-11-30): 3-month hygiene check
+  **2027-02-28**; **6-month PASS/FAIL 2027-05-30** (per sleeve: Sharpe > benchmark AND
+  MaxDD ≤ benchmark MaxDD + 10 pts).
 - Owner decisions 2026-11-29 (recorded in PAPER_PLAN_2026-11.md): BTC lookback
   252 days (matches the rule that passed research); wheel benchmark = SPY
   buy-and-hold scaled to the 15% sleeve (`bench_wheel_spy`); wheel_bot now
   records CSP/CC positions only on a confirmed fill (cancels unfilled
   remainders; incomplete rolls get a review flag). Repo stays public.
+- Memecoin Lab (separate repo `~/memecoin-lab`, paper only, launchd) started
+  2026-11-29 22:12; 14-night gate = the report of **2026-12-13 06:35**.
 - Workflows went live 2026-11-29 (the Nov 25–27 runs never happened because the
   push was blocked on the gh `workflow` scope). Inception = the first live run.
 

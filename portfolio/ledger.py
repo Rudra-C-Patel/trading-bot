@@ -21,7 +21,7 @@ TRADE_FIELDS = ["time_utc", "sleeve", "symbol", "side", "qty", "fill_price",
                 "reason", "order_id", "client_order_id"]
 EQUITY_FIELDS = ["date", "time_utc", "total_equity", "qqq", "momentum", "btc",
                  "wheel", "qqq_px", "spy_px", "btc_px", "bench_qqq",
-                 "bench_spy", "bench_btc", "bench_ew_eligible", "ew_members"]
+                 "bench_spy", "bench_btc", "bench_wheel_spy", "bench_ew_eligible", "ew_members"]
 
 
 def state_path() -> str:

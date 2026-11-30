@@ -9,7 +9,8 @@ Definitions mirror research/2026-11-24/sweep.py and momentum_broad.py:
           the formation month-end). Eligible = price > $5 and 50-day average
           dollar volume > $50M at formation, with a valid score. Top decile =
           len(eligible) // 10, capped at 30 names (plan), equal weight.
-  * BTC:  long when price now > price 365 days ago (PAPER_PLAN_2026-11.md).
+  * BTC:  long when price now > price 252 days ago (PAPER_PLAN_2026-11.md,
+          pre-registered correction 2026-11-29 to match sweep.py shift(252)).
 """
 from __future__ import annotations
 
@@ -73,7 +74,7 @@ def momentum_select(scores: pd.Series, latest: pd.Series,
 
 def btc_signal(price_now: float, price_then: float) -> bool:
     if not (price_now and price_now > 0 and price_then and price_then > 0):
-        raise ValueError("need positive prices now and 365 days ago")
+        raise ValueError("need positive prices now and at the lookback")
     return price_now > price_then
 
 

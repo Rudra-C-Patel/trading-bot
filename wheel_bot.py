@@ -456,38 +456,89 @@ class IBKRBroker:
                 return t.orderStatus.status
         return "unknown"
 
+    def _trade(self, order_id: str):
+        self.ib.sleep(0)                 # pump ib_async's event loop
+        return next((t for t in self.ib.trades()
+                     if str(t.order.orderId) == order_id), None)
+
+    def fill_info(self, order_id: str) -> tuple[str, float, float]:
+        t = self._trade(order_id)
+        if t is None:
+            return "unknown", 0.0, 0.0
+        s = t.orderStatus
+        return s.status, float(s.filled or 0), float(s.avgFillPrice or 0)
+
+    def cancel(self, order_id: str):
+        t = self._trade(order_id)
+        if t is not None:
+            self.ib.cancelOrder(t.order)
+
+
+FILL_WAIT_S = 60           # how long to wait for a limit order to fill
+FILL_POLL_S = 2
+_TERMINAL = {"filled", "canceled", "cancelled", "expired", "rejected",
+             "Filled", "Cancelled", "ApiCancelled", "Inactive"}
+
+
+def await_fill(broker, order_id: str, contracts_n: int, limit_price: float,
+               wait_s: float | None = None) -> tuple[int, float]:
+    """Bug fix 2026-11-29 (phantom positions): wait for the fill, cancel
+    any unfilled remainder, return (filled contracts, avg fill price).
+    Positions are recorded only from this confirmed fill."""
+    import time
+    deadline = time.time() + (FILL_WAIT_S if wait_s is None else wait_s)
+    status, filled, avg = broker.fill_info(order_id)
+    while status not in _TERMINAL and filled < contracts_n \
+            and time.time() < deadline:
+        time.sleep(FILL_POLL_S)
+        status, filled, avg = broker.fill_info(order_id)
+    if status not in _TERMINAL and filled < contracts_n:
+        broker.cancel(order_id)
+        time.sleep(FILL_POLL_S)
+        status, filled, avg = broker.fill_info(order_id)
+    filled = int(filled)
+    return filled, (round(avg, 2) if filled and avg else limit_price)
+
+
+def _place_and_confirm(broker, q, side, contracts_n, reason, dry_run, action,
+                       sign) -> tuple[float, int]:
+    mid = round(q.mid, 2)
+    filled, price = contracts_n, mid
+    if not dry_run:
+        oid = broker.place_limit(q, side, contracts_n, mid)
+        filled, price = await_fill(broker, oid, contracts_n, mid)
+    tag = "DRY-RUN " if dry_run else ""
+    if filled > 0:
+        log_trade({"timestamp": datetime.now().isoformat(timespec="seconds"),
+                   "ticker": q.ticker, "action": action,
+                   "right": q.right, "strike": q.strike, "expiry": q.expiry,
+                   "contracts": filled, "price": price, "reason": reason,
+                   "cash_impact": round(sign * price * filled
+                                        * config.CONTRACT_MULTIPLIER, 2)})
+        print(f"  {tag}{side} {filled}x {q.ticker} {q.expiry} "
+              f"{q.strike}{q.right} @ {'~' if dry_run else ''}{price} "
+              f"({reason})" + ("" if filled == contracts_n
+                               else f" -- PARTIAL {filled}/{contracts_n}"))
+    else:
+        print(f"  {side} {contracts_n}x {q.ticker} {q.strike}{q.right} @ {mid} "
+              f"NOT FILLED in {FILL_WAIT_S}s -- cancelled, nothing recorded "
+              f"({reason})")
+    return price, filled
+
 
 def sell_option(broker, q: OptionQuote, contracts_n: int, reason: str,
-                dry_run: bool) -> float:
-    """Place a SELL limit at the mid. Returns credit per share (mid)."""
-    mid = round(q.mid, 2)
-    if not dry_run:
-        broker.place_limit(q, "SELL", contracts_n, mid)
-    log_trade({"timestamp": datetime.now().isoformat(timespec="seconds"),
-               "ticker": q.ticker, "action": "SELL_TO_OPEN" if "open" in reason else "SELL",
-               "right": q.right, "strike": q.strike,
-               "expiry": q.expiry,
-               "contracts": contracts_n, "price": mid, "reason": reason,
-               "cash_impact": round(mid * contracts_n * config.CONTRACT_MULTIPLIER, 2)})
-    print(f"  {'DRY-RUN ' if dry_run else ''}SELL {contracts_n}x {q.ticker} "
-          f"{q.expiry} {q.strike}{q.right} @ ~{mid} ({reason})")
-    return mid
+                dry_run: bool) -> tuple[float, int]:
+    """SELL limit at the mid. Returns (credit per share, filled contracts);
+    filled == 0 means nothing happened and nothing may be recorded."""
+    return _place_and_confirm(broker, q, "SELL", contracts_n, reason, dry_run,
+                              "SELL_TO_OPEN" if "open" in reason else "SELL",
+                              +1)
 
 
 def buy_to_close(broker, q: OptionQuote, contracts_n: int, reason: str,
-                 dry_run: bool) -> float:
-    mid = round(q.mid, 2)
-    if not dry_run:
-        broker.place_limit(q, "BUY", contracts_n, mid)
-    log_trade({"timestamp": datetime.now().isoformat(timespec="seconds"),
-               "ticker": q.ticker, "action": "BUY_TO_CLOSE",
-               "right": q.right, "strike": q.strike,
-               "expiry": q.expiry,
-               "contracts": contracts_n, "price": mid, "reason": reason,
-               "cash_impact": round(-mid * contracts_n * config.CONTRACT_MULTIPLIER, 2)})
-    print(f"  {'DRY-RUN ' if dry_run else ''}BUY-TO-CLOSE {contracts_n}x "
-          f"{q.ticker} {q.strike}{q.right} @ ~{mid} ({reason})")
-    return mid
+                 dry_run: bool) -> tuple[float, int]:
+    return _place_and_confirm(broker, q, "BUY", contracts_n, reason, dry_run,
+                              "BUY_TO_CLOSE", -1)
 
 
 # ===========================================================================
@@ -659,12 +710,16 @@ def _open_csp(broker, state, ticker, equity, dry_run):
     if not ok:
         print(f"  RISK BLOCKED {ticker}: {why}")
         return
-    credit = sell_option(broker, q, n, "open_csp", dry_run)
-    if not dry_run:
-        state["short_puts"][ticker] = {
-            "strike": q.strike, "expiry": q.expiry,
-            "contracts": n, "credit": credit,
-            "opened": datetime.now().strftime("%Y-%m-%d")}
+    credit, filled = sell_option(broker, q, n, "open_csp", dry_run)
+    if dry_run:
+        return
+    if filled <= 0:                       # no fill -> no position, no risk
+        RM.release("wheel", ticker)
+        return
+    state["short_puts"][ticker] = {
+        "strike": q.strike, "expiry": q.expiry,
+        "contracts": filled, "credit": credit,
+        "opened": datetime.now().strftime("%Y-%m-%d")}
 
 
 def _roll_or_assign_put(broker, state, ticker, p, spot, dry_run):
@@ -679,12 +734,25 @@ def _roll_or_assign_put(broker, state, ticker, p, spot, dry_run):
         close_cost = old_q.mid
         new_credit = new_q.mid
         if new_credit - close_cost >= config.ROLL_MIN_CREDIT:
-            buy_to_close(broker, old_q, p["contracts"], "roll_put", dry_run)
-            credit = sell_option(broker, new_q, p["contracts"],
-                                 "roll_put_open", dry_run)
+            cost, closed = buy_to_close(broker, old_q, p["contracts"],
+                                        "roll_put", dry_run)
+            if not dry_run and closed < p["contracts"]:
+                print(f"  [REVIEW] {ticker}: roll close filled {closed}/"
+                      f"{p['contracts']} -- not opening the new leg")
+                state["review_flags"][ticker] = {"roll_incomplete": True}
+                return
+            credit, opened = sell_option(broker, new_q, p["contracts"],
+                                         "roll_put_open", dry_run)
             if not dry_run:
+                if opened < p["contracts"]:
+                    print(f"  [REVIEW] {ticker}: roll open filled {opened}/"
+                          f"{p['contracts']} -- manual review")
+                    state["review_flags"][ticker] = {"roll_incomplete": True}
                 p.update(strike=new_q.strike, expiry=new_q.expiry,
-                         credit=p["credit"] + credit - close_cost)
+                         contracts=opened,
+                         credit=p["credit"] + credit - cost)
+                if opened == 0:
+                    del state["short_puts"][ticker]
             return
     print(f"  {ticker}: no roll available for >= {config.ROLL_MIN_CREDIT} "
           "credit -- accepting assignment")
@@ -704,11 +772,11 @@ def _open_covered_call(broker, state, ticker, s, spot, dry_run):
         print(f"  {ticker}: no liquid CC strike; waiting")
         return
     n = s["shares"] // config.CONTRACT_MULTIPLIER
-    credit = sell_option(broker, q, n, "open_cc", dry_run)
-    if not dry_run:
+    credit, filled = sell_option(broker, q, n, "open_cc", dry_run)
+    if not dry_run and filled > 0:
         state["short_calls"][ticker] = {
             "strike": q.strike, "expiry": q.expiry,
-            "contracts": n, "credit": credit}
+            "contracts": filled, "credit": credit}
 
 
 def _roll_call_up_out(broker, state, ticker, call, s, spot, dry_run):
@@ -721,12 +789,25 @@ def _roll_call_up_out(broker, state, ticker, call, s, spot, dry_run):
         close_cost = old_q.mid
         new_credit = new_q.mid
         if new_credit - close_cost >= config.ROLL_MIN_CREDIT:
-            buy_to_close(broker, old_q, call["contracts"], "roll_cc", dry_run)
-            credit = sell_option(broker, new_q, call["contracts"],
-                                 "roll_cc_open", dry_run)
+            cost, closed = buy_to_close(broker, old_q, call["contracts"],
+                                        "roll_cc", dry_run)
+            if not dry_run and closed < call["contracts"]:
+                print(f"  [REVIEW] {ticker}: CC roll close filled {closed}/"
+                      f"{call['contracts']} -- not opening the new leg")
+                state["review_flags"][ticker] = {"roll_incomplete": True}
+                return
+            credit, opened = sell_option(broker, new_q, call["contracts"],
+                                         "roll_cc_open", dry_run)
             if not dry_run:
+                if opened < call["contracts"]:
+                    print(f"  [REVIEW] {ticker}: CC roll open filled {opened}/"
+                          f"{call['contracts']} -- manual review")
+                    state["review_flags"][ticker] = {"roll_incomplete": True}
                 call.update(strike=new_q.strike, expiry=new_q.expiry,
-                            credit=call["credit"] + credit - close_cost)
+                            contracts=opened,
+                            credit=call["credit"] + credit - cost)
+                if opened == 0:
+                    del state["short_calls"][ticker]
             return
     print(f"  {ticker}: CC below basis and no credit roll available -- "
           "holding; assignment would realize a loss (review manually)")

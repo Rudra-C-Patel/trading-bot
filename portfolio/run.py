@@ -7,6 +7,7 @@
         to 15:50. A run starting before 15:00 ET (the DST twin cron) exits.
         A run starting after 15:58 ET skips trading.
     python -m portfolio.run btc [--dry-run]      00:10 UTC daily BTC check
+        (long when price > price 252 days ago)
     python -m portfolio.run status               sleeves, positions, P&L
 
 --dry-run works on a throwaway copy of state/ and logs/ and sends no orders.
@@ -185,7 +186,8 @@ def btc_sleeve(b, state, today_utc: str, dry_run: bool):
     px_then, bar_t = market.btc_price_at(b, then_ts)
     on = sig.btc_signal(px, px_then)
     held = state["sleeves"]["btc"]["positions"].get(S.BTC_SYMBOL, 0.0)
-    print(f"BTC trend: now {px:,.2f} vs 365d ago {px_then:,.2f} (bar {bar_t}) "
+    print(f"BTC trend: now {px:,.2f} vs {S.BTC_LOOKBACK_DAYS}d ago "
+          f"{px_then:,.2f} (bar {bar_t}) "
           f"-> {'LONG' if on else 'CASH'}; sleeve holds {held}")
     o = sig.trend_order(on, held, b.equity(), S.ALLOC["btc"], px, True,
                         decimals=6)
@@ -194,7 +196,8 @@ def btc_sleeve(b, state, today_utc: str, dry_run: bool):
         return
     side, qty = o
     X.submit(b, state, "btc", S.BTC_SYMBOL, side, qty,
-             f"BTC {px:,.0f} {'>' if on else '<='} 365d-ago {px_then:,.0f}",
+             f"BTC {px:,.0f} {'>' if on else '<='} {S.BTC_LOOKBACK_DAYS}d-ago "
+             f"{px_then:,.0f}",
              today_utc, dry_run, asset="crypto")
 
 
@@ -231,6 +234,11 @@ def log_equity(b, state, today: str, dry_run: bool):
            "btc_px": prices[S.BTC_SYMBOL],
            "bench_qqq": round(prices["QQQ"] / start["QQQ"], 6),
            "bench_spy": round(prices["SPY"] / start["SPY"], 6),
+           # wheel benchmark (owner 2026-11-29): SPY buy-and-hold, $ scaled
+           # to the 15% sleeve at inception
+           "bench_wheel_spy": round(state["inception"]["equity"]
+                                    * S.ALLOC["wheel"]
+                                    * prices["SPY"] / start["SPY"], 2),
            "bench_btc": round(prices[S.BTC_SYMBOL] / start["BTC/USD"], 6),
            "bench_ew_eligible": round(_ew_level(ew, prices), 6) if ew else "",
            "ew_members": len(ew["px0"]) if ew else ""}

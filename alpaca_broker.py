@@ -230,6 +230,20 @@ class AlpacaBroker:
         return self._get(f"{self.base}/v2/orders/{order_id}") \
             .get("status", "unknown")
 
+    def fill_info(self, order_id: str) -> tuple[str, float, float]:
+        """(status, filled qty, avg fill price) -- wheel fill confirmation."""
+        o = self._get(f"{self.base}/v2/orders/{order_id}")
+        return (o.get("status", "unknown"), float(o.get("filled_qty") or 0),
+                float(o.get("filled_avg_price") or 0))
+
+    def cancel(self, order_id: str):
+        """Best-effort: the order may fill between the last status read and
+        the cancel (Alpaca answers 422). The caller re-reads the fill."""
+        try:
+            self.cancel_order(order_id)
+        except RuntimeError as e:
+            print(f"    cancel {order_id}: {e} (re-reading fill)")
+
     # -- multi-instrument suite extensions (stocks + crypto) -----------------
     # Same session, same paper-only guarantees: every call below goes to
     # self.base, which connect() has already verified is the paper host.

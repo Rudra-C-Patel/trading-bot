@@ -31,7 +31,9 @@ MOM_MAX_NAMES = 30
 
 # -- 3. BTC trend ------------------------------------------------------------
 BTC_SYMBOL = "BTC/USD"
-BTC_LOOKBACK_DAYS = 365          # plan: "above its price 365 days ago"
+BTC_LOOKBACK_DAYS = 252          # pre-registered correction 2026-11-29: the
+                                 # rule that passed research (sweep.py
+                                 # c/c.shift(252) on 365-day BTC daily bars)
 BTC_CHECK_UTC = (0, 10)
 
 # -- benchmarks --------------------------------------------------------------

@@ -13,6 +13,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 import alpaca_broker                             # noqa: E402
+import config                                    # noqa: E402,F401
 from portfolio import execution as X             # noqa: E402
 from portfolio import ledger, run                # noqa: E402
 from portfolio import settings as S              # noqa: E402
@@ -37,7 +38,7 @@ def test_rules_match_plan():
     assert S.QQQ_SMA_DAYS == 200 and S.STOCK_CHECK_ET == (15, 50)
     assert (S.MOM_MIN_PRICE, S.MOM_MIN_DOLLAR_VOL, S.MOM_DV_DAYS,
             S.MOM_TOP_FRACTION, S.MOM_MAX_NAMES) == (5.0, 50e6, 50, 10, 30)
-    assert S.BTC_LOOKBACK_DAYS == 365 and S.BTC_CHECK_UTC == (0, 10)
+    assert S.BTC_LOOKBACK_DAYS == 252 and S.BTC_CHECK_UTC == (0, 10)
 
 
 # ---------------------------------------------------------------------------
@@ -343,12 +344,99 @@ def test_wheel_sleeve_cap():
     assert capped(100_000, 70.0, 1) == 0        # 8.5k + 7k > 15k
 
 
-def test_wheel_bot_source_unchanged():
-    """The wheel sleeve must run wheel_bot.py as committed."""
-    import subprocess
-    out = subprocess.run(["git", "diff", "--quiet", "HEAD", "--",
-                          "wheel_bot.py", "config.py"], cwd=ROOT)
-    assert out.returncode == 0
+def test_wheel_rules_unchanged():
+    """The wheel sleeve runs the wheel rules as pre-registered."""
+    import config
+    assert (config.CSP_TARGET_DELTA, config.CC_TARGET_DELTA,
+            config.MAX_DELTA_DISTANCE, config.TARGET_DTE, config.DTE_TOLERANCE,
+            config.MAX_TICKER_EXPOSURE_PCT, config.MIN_CONCURRENT_TICKERS,
+            config.MAX_SPREAD_PCT, config.MAX_REALIZED_VOL, config.ROLL_DTE,
+            config.PUT_ROLL_TRIGGER_PCT, config.ROLL_MIN_CREDIT,
+            config.REVIEW_DRAWDOWN_PCT, config.EMA_PERIOD, config.TREND_SMA) == \
+        (0.30, 0.20, 0.08, 30, 12, 0.10, 3, 0.05, 0.60, 5, 0.02, 0.05, 0.15,
+         21, 50)
+
+
+# ---------------------------------------------------------------------------
+# Wheel phantom-position bug fix: record a short put only on a confirmed fill
+# ---------------------------------------------------------------------------
+
+class FakeOptionBroker:
+    def __init__(self, fills):                 # fills: list of (status, qty, px)
+        self.fills, self.cancelled, self.placed = list(fills), [], []
+
+    def spot(self, t):
+        return 20.0
+
+    def expirations(self, t):
+        return ["2026-12-31"]
+
+    def pick_by_delta(self, t, exp, spot, right, target):
+        import wheel_bot
+        return wheel_bot.OptionQuote(t, exp, 19.0, right, 0.50, 0.52, -0.30,
+                                     handle="X")
+
+    def quote(self, *a):
+        return None
+
+    def place_limit(self, q, side, n, px):
+        self.placed.append((side, n, px))
+        return "oid1"
+
+    def fill_info(self, oid):
+        return self.fills.pop(0) if len(self.fills) > 1 else self.fills[0]
+
+    def cancel(self, oid):
+        self.cancelled.append(oid)
+
+
+@pytest.fixture
+def wheel_env(monkeypatch, tmp_path):
+    import wheel_bot
+    from risk_manager import RiskManager
+    monkeypatch.setattr(wheel_bot, "FILL_WAIT_S", 0)
+    monkeypatch.setattr(wheel_bot, "FILL_POLL_S", 0)
+    monkeypatch.setattr(wheel_bot, "next_earnings_dates", lambda t: [])
+    monkeypatch.setattr(wheel_bot, "TRADES_CSV", str(tmp_path / "w.csv"))
+    monkeypatch.setattr(wheel_bot, "RM",
+                        RiskManager(state_file=str(tmp_path / "risk.json")))
+    return wheel_bot
+
+
+def _wstate():
+    return {"short_puts": {}, "stock": {}, "short_calls": {},
+            "review_flags": {}, "realized_pnl": 0.0}
+
+
+def test_unfilled_csp_records_nothing_and_cancels(wheel_env):
+    b, st = FakeOptionBroker([("new", 0, 0)]), _wstate()
+    wheel_env._open_csp(b, st, "KO", 100_000, dry_run=False)
+    assert st["short_puts"] == {}                     # no phantom position
+    assert b.cancelled == ["oid1"]
+    assert wheel_env.RM._load()["reservations"] == {}   # risk released
+    assert not os.path.exists(wheel_env.TRADES_CSV)   # nothing logged
+
+
+def test_filled_csp_recorded_at_fill_price(wheel_env, monkeypatch):
+    monkeypatch.setattr(wheel_env, "FILL_WAIT_S", 5)   # allow one poll
+    b, st = FakeOptionBroker([("new", 0, 0), ("filled", 1, 0.53)]), _wstate()
+    wheel_env._open_csp(b, st, "KO", 100_000, dry_run=False)
+    assert st["short_puts"]["KO"]["contracts"] == 1
+    assert st["short_puts"]["KO"]["credit"] == 0.53
+    assert b.cancelled == []
+
+
+def test_partial_fill_records_only_filled_contracts(wheel_env):
+    b = FakeOptionBroker([("partially_filled", 1, 0.51)])
+    q = b.pick_by_delta("KO", "2026-12-31", 20, "P", 0.3)
+    price, filled = wheel_env.sell_option(b, q, 3, "open_csp", dry_run=False)
+    assert (price, filled) == (0.51, 1) and b.cancelled == ["oid1"]
+
+
+def test_dry_run_places_nothing(wheel_env):
+    b, st = FakeOptionBroker([("new", 0, 0)]), _wstate()
+    wheel_env._open_csp(b, st, "KO", 100_000, dry_run=True)
+    assert b.placed == [] and st["short_puts"] == {}
 
 
 # ---------------------------------------------------------------------------

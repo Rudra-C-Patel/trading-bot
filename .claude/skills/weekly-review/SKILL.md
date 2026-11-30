@@ -25,8 +25,10 @@ strategy. A rule change is a new pre-registered test and is the owner's call.
    > Bundle: reviews/bear_input_D.md (sha256 <hash>). Write
    > reviews/bear_case_D.md.
 
-   Do not edit the bear case it writes. If the agent read any other file,
-   discard its output and rerun it.
+   Do not edit the bear case it writes. The PreToolUse hook
+   `.claude/hooks/bear_case_read_guard.py` blocks any read outside
+   `reviews/bear_input_*.md`; if it reports a blocked read, the bear case
+   is still valid (the read never happened).
 
 3. **Scaffold.** `python -m portfolio.review scaffold --date D` creates
    `reviews/weekly_review_D.md` with one `### B<n> -- TODO` stub per bear

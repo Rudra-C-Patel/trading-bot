@@ -18,7 +18,7 @@ GitHub Actions (`.github/workflows/paper-stocks.yml`, `paper-btc.yml`):
 - Idempotency: deterministic `client_order_id` per sleeve/date/symbol/side,
   broker-side adoption of known orders, ledger-vs-broker position check
   (refuses to trade on mismatch), each component marked "checked" before it trades.
-- Pre-flight: `python validate_config.py` (35/35 PASS 2026-11-24). Tests: 90 pass.
+- Pre-flight: `python validate_config.py` (35/35 PASS 2026-11-24). Tests: 107 pass.
 - P&L: `python -m portfolio.run status` or `logs/daily_equity.csv`.
 - Review gates (counted from the first live run, 2026-11-30): 3-month hygiene check
   **2027-02-28**; **6-month PASS/FAIL 2027-05-30** (per sleeve: Sharpe > benchmark AND
@@ -30,7 +30,7 @@ GitHub Actions (`.github/workflows/paper-stocks.yml`, `paper-btc.yml`):
   remainders; incomplete rolls get a review flag). Repo stays public.
 - Memecoin Lab (separate repo `~/memecoin-lab`, paper only, launchd) started
   2026-11-29 22:12; 14-night gate = the report of **2026-12-13 06:35**.
-- Weekly review (added 2026-11-29): `.claude/skills/weekly-review/SKILL.md`. `python -m portfolio.review prepare` writes `reviews/results_<date>.md` + a results-only bundle; the `bear-case` subagent (`.claude/agents/bear-case.md`, Read/Write only, reads only the bundle) writes `reviews/bear_case_<date>.md` (points B1..Bn: luck / overfitting / cost-blind, per sleeve, citing numbers); `reviews/weekly_review_<date>.md` must answer every point and `python -m portfolio.review check` must print OK. Reads logs only, never trades.
+- Weekly review (added 2026-11-29): `.claude/skills/weekly-review/SKILL.md`. `python -m portfolio.review prepare` writes `reviews/results_<date>.md` + a results-only bundle; the `bear-case` subagent (`.claude/agents/bear-case.md`, Read/Write only; a PreToolUse hook `.claude/hooks/bear_case_read_guard.py`, wired in `.claude/settings.json`, blocks every read except `reviews/bear_input_<date>.md` and every non-Read/Write tool for agent_type bear-case) writes `reviews/bear_case_<date>.md` (points B1..Bn: luck / overfitting / cost-blind, per sleeve, citing numbers); `reviews/weekly_review_<date>.md` must answer every point and `python -m portfolio.review check` must print OK. Reads logs only, never trades.
 - Workflows went live 2026-11-29 (the Nov 25–27 runs never happened because the
   push was blocked on the gh `workflow` scope). Inception = the first live run.
 

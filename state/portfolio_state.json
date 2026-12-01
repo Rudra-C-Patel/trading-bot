@@ -1,6 +1,8 @@
 {
   "bench": {},
-  "checks": {},
+  "checks": {
+    "btc": "2026-12-01"
+  },
   "inception": {
     "date": "2026-12-01",
     "equity": 100000.0

@@ -1,0 +1,25 @@
+{
+  "bench": {},
+  "checks": {},
+  "inception": {
+    "date": "2026-12-01",
+    "equity": 100000.0
+  },
+  "momentum": {},
+  "orders": {},
+  "sleeves": {
+    "btc": {
+      "net_cash": 0.0,
+      "positions": {}
+    },
+    "momentum": {
+      "net_cash": 0.0,
+      "positions": {}
+    },
+    "qqq": {
+      "net_cash": 0.0,
+      "positions": {}
+    }
+  },
+  "version": 1
+}

@@ -19,11 +19,12 @@ Details: `DIAGNOSIS_2026-12-05.md`, `research/2026-12-05/GATE_RESULTS.md`.
 - **BTC 52,001 → 43,296 is a real move.** The logged prices are within 0.5% of Coinbase. Every BTC trade is now cross-checked against Coinbase and Kraken (2% tolerance), on both the current and the 252-days-ago price.
 - **Research gate (new standing rule):** 1,000 bar permutations at p < 0.01, plus Deflated Sharpe > 0.95. **0 of 8 survivors pass**: the best is QQQ SMA200 (p = 0.032, DSR 0.57).
   - The live sleeves (QQQ, BTC, 12-1) were **not** changed mid-test.
-  - Whether they continue is the owner's call.
+  - **Owner decision 2026-12-05:** keep the QQQ, BTC and 12-1 sleeves running on paper, unchanged, to the 2027-05-30 gate. They are marked **UNPROVEN**: they failed the research gate, so the forward test is the only evidence for them.
 - **Memecoin lab:**
   - Sleeves A and B have 0 trades in 6 nights: `liquidity<20k` kills 76% of coins, and no coin has reached scoring.
   - BASE ran out of cash by night 3.
   - The rules were not changed. The pre-registered v2 spec, for after the **2026-12-13** gate, is `~/memecoin-lab/docs/V2_SPEC_PREREGISTERED.md`.
+  - **Owner approved the v2 spec on 2026-12-05.** It starts automatically after the 12-13 gate report. Paper only.
 
 # Status as of 2026-11-29
 
@@ -34,9 +35,9 @@ GitHub Actions (`.github/workflows/paper-stocks.yml`, `paper-btc.yml`):
 
 | Sleeve | Rule (fixed, pre-registered) | Schedule | State on 2026-11-24 |
 |---|---|---|---|
-| QQQ trend 30% | hold QQQ when the 15:50 price > SMA200 (SMA includes the latest price) | weekdays 15:50 ET | CASH (637.60 < SMA200 682.42) |
-| US 12-1 momentum 40% | last trading day: price>$5, 50d $vol>$50M, top decile by 12-1 (cap 30), equal weight | 15:50 ET on the last trading day of the month | first rebalance **2026-11-30** |
-| BTC trend 15% | hold BTC/USD when price > price **252** days ago (pre-registered correction 2026-11-29) | daily 00:10 UTC | CASH |
+| QQQ trend 30% **(UNPROVEN: failed the research gate 2026-12-05; runs unchanged to the 2027-05-30 gate)** | hold QQQ when the 15:50 price > SMA200 (SMA includes the latest price) | weekdays 15:50 ET | CASH (637.60 < SMA200 682.42) |
+| US 12-1 momentum 40% **(UNPROVEN: as above)** | last trading day: price>$5, 50d $vol>$50M, top decile by 12-1 (cap 30), equal weight | 15:50 ET on the last trading day of the month | first rebalance **2026-11-30** |
+| BTC trend 15% **(UNPROVEN: as above)** | hold BTC/USD when price > price **252** days ago (pre-registered correction 2026-11-29) | daily 00:10 UTC | CASH |
 | Wheel 15% | `wheel_bot.py` rules unchanged (phantom-fill bug fixed 2026-11-29); sleeve ceiling = 15% of equity in collateral | weekdays 15:50 ET (same job) | no position (KO signal, no liquid strike; INTC vol 122% > 60% ceiling) |
 
 - Logs (append-only, committed by the bot): `logs/trades.csv`,

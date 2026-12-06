@@ -1,4 +1,31 @@
-# Project status — as of 2026-11-29
+# Project status — as of 2026-12-05
+
+## Update 2026-12-05: no trades yet. Signals OK, scheduler broken (now fixed). Research gate fails all survivors
+
+Details: `DIAGNOSIS_2026-12-05.md`, `research/2026-12-05/GATE_RESULTS.md`.
+
+- **Signals checked live; no bug.**
+  - QQQ: 654.91 vs SMA200 684.57, so CASH.
+  - BTC: 43,974 vs 66,554 252 days ago, so CASH. Coinbase and Kraken agree.
+- **Missed trades: the GitHub cron started 5.5 to 19.5 hours late on 4 of 5 days.**
+  - Only 12-03 ran in its window.
+  - The **11-30 momentum formation was lost**, and the next one under the rule is 12-31.
+  - Wheel signals were missed on 11-30 (GM), 12-01 (GM, WMT) and 12-04 (PFE).
+- **Fixes:**
+  - Explicit run windows (`portfolio/schedule.py`): outside its window a run skips trading and logs to `logs/run_log.csv`.
+  - Cron retries every 10 minutes inside the window.
+  - Backup scheduler: launchd on the Mac (`scripts/launchd/`).
+  - `checkout ref: main` stops a queued run from re-running the day on stale state.
+- **BTC 52,001 → 43,296 is a real move.** The logged prices are within 0.5% of Coinbase. Every BTC trade is now cross-checked against Coinbase and Kraken (2% tolerance), on both the current and the 252-days-ago price.
+- **Research gate (new standing rule):** 1,000 bar permutations at p < 0.01, plus Deflated Sharpe > 0.95. **0 of 8 survivors pass**: the best is QQQ SMA200 (p = 0.032, DSR 0.57).
+  - The live sleeves (QQQ, BTC, 12-1) were **not** changed mid-test.
+  - Whether they continue is the owner's call.
+- **Memecoin lab:**
+  - Sleeves A and B have 0 trades in 6 nights: `liquidity<20k` kills 76% of coins, and no coin has reached scoring.
+  - BASE ran out of cash by night 3.
+  - The rules were not changed. The pre-registered v2 spec, for after the **2026-12-13** gate, is `~/memecoin-lab/docs/V2_SPEC_PREREGISTERED.md`.
+
+# Status as of 2026-11-29
 
 ## 0. Paper portfolio (PAPER_PLAN_2026-11.md) — BUILT 2026-11-24
 

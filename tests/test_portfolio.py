@@ -301,6 +301,11 @@ def test_btc_command_rerun_never_double_trades(monkeypatch):
     monkeypatch.setattr(run.market, "btc_price_at",
                         lambda _b, ts: (60_000.0, "t"))
     monkeypatch.setattr(run.wheel_sleeve, "stock_positions", lambda: {})
+    monkeypatch.setattr(run.market, "btc_reference_now", lambda: {})
+    monkeypatch.setattr(run.market, "btc_reference_at", lambda ts: {})
+    from datetime import datetime, timezone
+    monkeypatch.setattr(run, "_utcnow", lambda: datetime(
+        2026, 12, 4, 0, 15, tzinfo=timezone.utc))   # inside the BTC window
     args = type("A", (), {"dry_run": False})()
     run.cmd_btc(args)
     run.cmd_btc(args)                               # same UTC day

@@ -148,3 +148,22 @@ def momentum_orders(held: dict[str, float], top: list[str], equity: float,
             sells.append((s, "sell",
                           floor_qty(-d, fractionable.get(s, False))))
     return [o for o in sells + buys if o[2] > 0]
+
+
+# -- data integrity -----------------------------------------------------------
+
+def price_crosscheck(primary: float, refs: dict[str, float],
+                     tol: float = S.BTC_XCHECK_TOL) -> tuple[str, str]:
+    """('ok' | 'mismatch' | 'unverified', detail). Compares the primary
+    price with the median of the reference prices."""
+    vals = sorted(v for v in refs.values() if v and v > 0)
+    if not vals:
+        return "unverified", "no reference price reachable"
+    mid = len(vals) // 2
+    med = vals[mid] if len(vals) % 2 else (vals[mid - 1] + vals[mid]) / 2
+    dev = primary / med - 1
+    detail = (f"alpaca {primary:,.2f} vs ref median {med:,.2f} "
+              f"({dev:+.2%}; " + ", ".join(f"{k} {v:,.2f}"
+                                           for k, v in sorted(refs.items()))
+              + ")")
+    return ("ok" if abs(dev) <= tol else "mismatch"), detail

@@ -1,21 +1,33 @@
 # Paper portfolio -- stocks (PAPER_PLAN_2026-11.md). Alpaca PAPER only.
-# One job per weekday at 15:50 ET:
+# One check per weekday at 15:50 ET:
 #   * QQQ SMA200 trend check (30%)
 #   * US 12-1 momentum rebalance (40%), on the last trading day of the month
 #     only (the runner checks the Alpaca calendar)
 #   * the existing wheel_bot (15%)
 #   * the daily_equity row (per sleeve, total, benchmarks)
-# GitHub cron runs in UTC with no DST, and scheduled runs often start
-# 5-30 min late. So the job fires at 15:20 ET (EDT and EST twins, plus a
-# :35 backup). The runner precomputes, sleeps to 15:50 ET, exits at once on
-# the wrong-DST twin, and is idempotent, so the backup re-run never trades.
+#
+# Scheduling (rewritten 2026-12-05). GitHub cron is best-effort: in the
+# first live week the 15:20 ET trigger started 5.5 to 19.5 hours late on 4
+# of 5 days (e.g. 04:00 ET and 10:41 ET the NEXT day), so 11-30 (month-end
+# momentum rebalance), 12-01, 12-02 and 12-04 never ran in their window.
+# So:
+#   * RETRY WINDOW: a trigger every 10 min across 15:00-15:50 ET, for both
+#     EDT (19:xx UTC) and EST (20:xx UTC). The runner (portfolio/schedule.py)
+#     decides from the wall clock: before 15:00 ET -> skip_early; 15:00-15:50
+#     -> precompute, sleep to 15:50, trade; 15:50-15:58 -> trade now; after
+#     15:58 -> skip_late. Every outcome goes to logs/run_log.csv.
+#   * BACKUP SCHEDULER: scripts/launchd/ dispatches this workflow from the
+#     owner's Mac at 15:25 and 15:40 ET (scripts/dispatch_paper.sh).
+#   * Extra triggers are harmless: the concurrency group serializes runs,
+#     and each component is marked "checked" for the day before it trades.
+#   * checkout uses ref: main, so a run that waited in the queue sees the
+#     state the previous run pushed (on 12-03 a queued run checked out the
+#     pre-run commit, re-ran the day on stale state, and failed to push).
 name: paper-stocks
 on:
   schedule:
-    - cron: "20 19 * * 1-5"   # 15:20 EDT
-    - cron: "20 20 * * 1-5"   # 15:20 EST
-    - cron: "35 19 * * 1-5"   # backup (EDT)
-    - cron: "35 20 * * 1-5"   # backup (EST)
+    - cron: "0,10,20,30,40,50 19 * * 1-5"   # 15:00-15:50 EDT (14:xx EST: skip)
+    - cron: "0,10,20,30,40,50 20 * * 1-5"   # 15:00-15:50 EST (16:xx EDT: skip)
   workflow_dispatch:
     inputs:
       dry_run:
@@ -33,6 +45,8 @@ jobs:
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"

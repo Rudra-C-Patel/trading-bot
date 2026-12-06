@@ -1,0 +1,9 @@
+area,strategy,sharpe_sweep,sharpe_here,perm_n,perm_p,perm_mean_sharpe,perm_p95_sharpe,dsr,sr0_annual,dsr_incl_degenerate,n_trials,T,perm_pass,dsr_pass,GATE
+SPY daily,SMA200 long/flat,0.7737,0.7737,1000,0.1678,0.612,0.91,0.2444,0.993,0.0,47,2643,False,False,False
+SPY daily,12m time-series momentum long/flat,0.7031,0.7031,1000,0.3177,0.625,0.901,0.1807,0.993,0.0,47,2643,False,False,False
+QQQ daily,SMA200 long/flat,1.0484,1.0484,1000,0.032,0.73,1.012,0.5691,0.993,0.0,47,2643,False,False,False
+QQQ daily,SMA50>SMA200 long/flat,0.9647,0.9647,1000,0.0869,0.731,1.009,0.4636,0.993,0.0,47,2643,False,False,False
+QQQ daily,12m time-series momentum long/flat,0.7777,0.7777,1000,0.4336,0.753,1.015,0.2483,0.993,0.0,47,2643,False,False,False
+BTC daily,12m time-series momentum long/flat,0.7742,0.7742,1000,0.0619,0.299,0.796,0.301,0.993,0.0,47,2018,False,False,False
+"US stocks monthly (liq>$50M, top decile)",12-1 momentum,0.701,0.701,1000,0.4056,0.656,1.068,0.2569,0.993,0.0,47,58,False,False,False
+"US stocks monthly (liq>$50M, top decile)",6-1 momentum,0.6158,0.6158,1000,0.5684,0.659,1.062,0.2085,0.993,0.0,47,58,False,False,False

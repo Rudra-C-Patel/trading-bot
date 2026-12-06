@@ -126,3 +126,52 @@ def momentum_universe(assets: dict[str, dict]) -> list[str]:
         if assets.get(sym, {}).get("tradable"):
             out.append(sym)
     return sorted(out)
+
+
+# -- second-source BTC prices (public, unauthenticated, read-only) -----------
+
+COINBASE = "https://api.exchange.coinbase.com/products/BTC-USD"
+KRAKEN = "https://api.kraken.com/0/public/Ticker?pair=XBTUSD"
+_UA = {"User-Agent": "paper-portfolio-price-check"}
+
+
+def _get_json(url: str, timeout: float = 10.0):
+    import json
+    import urllib.request
+    req = urllib.request.Request(url, headers=_UA)
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.load(r)
+
+
+def btc_reference_now(fetch=_get_json) -> dict[str, float]:
+    """Spot BTC/USD from Coinbase and Kraken. Sources that fail are left
+    out (the caller decides what an empty result means)."""
+    out = {}
+    try:
+        out["coinbase"] = float(fetch(COINBASE + "/ticker")["price"])
+    except Exception as e:                      # noqa: BLE001
+        print(f"  price check: coinbase unavailable ({type(e).__name__})")
+    try:
+        r = fetch(KRAKEN)["result"]
+        out["kraken"] = float(next(iter(r.values()))["c"][0])
+    except Exception as e:                      # noqa: BLE001
+        print(f"  price check: kraken unavailable ({type(e).__name__})")
+    return out
+
+
+def btc_reference_at(ts: datetime, fetch=_get_json) -> dict[str, float]:
+    """Close of the last Coinbase 1-minute candle at or before `ts`
+    (searching back 30 min). Empty dict when unavailable."""
+    start = (ts - timedelta(minutes=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    end = ts.strftime("%Y-%m-%dT%H:%M:%SZ")
+    try:
+        rows = fetch(f"{COINBASE}/candles?granularity=60&start={start}"
+                     f"&end={end}")
+        cutoff = ts.timestamp()
+        rows = [r for r in rows if r[0] <= cutoff]
+        if rows:
+            return {"coinbase": float(max(rows, key=lambda r: r[0])[4])}
+    except Exception as e:                      # noqa: BLE001
+        print(f"  price check: coinbase candles unavailable "
+              f"({type(e).__name__})")
+    return {}

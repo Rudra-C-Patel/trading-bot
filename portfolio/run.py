@@ -5,9 +5,12 @@
         trading day of the month, the wheel, then the daily equity row.
         A scheduled run that starts 15:00-15:50 ET precomputes, then sleeps
         to 15:50. A run starting before 15:00 ET (the DST twin cron) exits.
-        A run starting after 15:58 ET skips trading.
+        A run starting after 15:58 ET skips trading. Every outcome is
+        appended to logs/run_log.csv (portfolio/schedule.py).
     python -m portfolio.run btc [--dry-run]      00:10 UTC daily BTC check
-        (long when price > price 252 days ago)
+        (long when price > price 252 days ago); a run starting outside
+        00:10-02:00 UTC skips trading (logged). The Alpaca price is
+        cross-checked against Coinbase/Kraken before any BTC trade.
     python -m portfolio.run status               sleeves, positions, P&L
 
 --dry-run works on a throwaway copy of state/ and logs/ and sends no orders.
@@ -29,6 +32,7 @@ from alpaca_broker import AlpacaBroker
 
 from . import execution as X
 from . import ledger, market
+from . import schedule as W
 from . import settings as S
 from . import signals as sig
 from . import wheel_sleeve
@@ -47,6 +51,10 @@ def _dry_sandbox():
             os.makedirs(dst)
         setattr(S, attr, dst)
     print(f"[dry-run] sandbox {tmp} -- no orders will be sent")
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
 
 
 def _connect():
@@ -180,7 +188,7 @@ def _ew_level(ew: dict, prices: dict) -> float:
 
 
 def btc_sleeve(b, state, today_utc: str, dry_run: bool):
-    now = datetime.now(timezone.utc)
+    now = _utcnow()
     px = market.btc_price_now(b)
     then_ts = now - timedelta(days=S.BTC_LOOKBACK_DAYS)
     px_then, bar_t = market.btc_price_at(b, then_ts)
@@ -191,14 +199,26 @@ def btc_sleeve(b, state, today_utc: str, dry_run: bool):
           f"-> {'LONG' if on else 'CASH'}; sleeve holds {held}")
     o = sig.trend_order(on, held, b.equity(), S.ALLOC["btc"], px, True,
                         decimals=6)
+    # second-source check on both prices that set the signal
+    st_now, d_now = sig.price_crosscheck(px, market.btc_reference_now())
+    st_then, d_then = sig.price_crosscheck(px_then,
+                                           market.btc_reference_at(then_ts))
+    xdetail = f"now: {d_now}; {S.BTC_LOOKBACK_DAYS}d ago: {d_then}"
+    print(f"  price check now={st_now} then={st_then} -- {xdetail}")
     if o is None:
         print("  no trade (signal unchanged)")
-        return
+        return f"signal {'LONG' if on else 'CASH'}, no trade; {xdetail}"
+    if "mismatch" in (st_now, st_then):
+        print("  NOT TRADING: Alpaca price disagrees with the reference "
+              f"by more than {S.BTC_XCHECK_TOL:.0%}")
+        return f"skip_price_mismatch; {xdetail}"
     side, qty = o
     X.submit(b, state, "btc", S.BTC_SYMBOL, side, qty,
              f"BTC {px:,.0f} {'>' if on else '<='} {S.BTC_LOOKBACK_DAYS}d-ago "
              f"{px_then:,.0f}",
              today_utc, dry_run, asset="crypto")
+    unv = " (UNVERIFIED price)" if "unverified" in (st_now, st_then) else ""
+    return f"ordered {side} {qty}{unv}; {xdetail}"
 
 
 # -- equity log ----------------------------------------------------------------
@@ -262,6 +282,7 @@ def cmd_stocks(a):
     days = [date.fromisoformat(c["date"]) for c in cal]
     if today not in days:
         print(f"{today}: not a trading day -- nothing to do")
+        W.log_run("stocks", now, "not_trading_day", "", a.dry_run)
         return
     month_end = sig.is_last_trading_day(days, today)
     tdate = today.isoformat()
@@ -272,25 +293,36 @@ def cmd_stocks(a):
                and chk.get("momentum") != today.strftime("%Y-%m")}
     if not any(pending.values()) and not a.dry_run:
         print(f"{today}: stocks already checked today -- idempotent exit")
+        W.log_run("stocks", now, "idempotent", "already checked today")
         log_equity(b, state, tdate, a.dry_run)
         ledger.save(state)
         return
     check_t = now.replace(hour=S.STOCK_CHECK_ET[0], minute=S.STOCK_CHECK_ET[1],
                           second=0, microsecond=0)
-    latest_t = now.replace(hour=S.STOCK_WINDOW_LATEST_ET[0],
-                           minute=S.STOCK_WINDOW_LATEST_ET[1], second=0,
-                           microsecond=0)
     if not a.dry_run:
-        if now.hour < 15:
-            print(f"{now:%H:%M} ET: before the 15:00 start window "
-                  "(DST twin trigger) -- exiting")
+        win = W.stock_window(now)
+        todo = ",".join(k for k, v in pending.items() if v)
+        if win == "skip_early":
+            W.log_run("stocks", now, "skip_early",
+                      f"started {now:%H:%M} ET, before the "
+                      f"{S.STOCK_WINDOW_EARLIEST_ET[0]:02d}:"
+                      f"{S.STOCK_WINDOW_EARLIEST_ET[1]:02d} window; "
+                      f"pending {todo}")
             return
-        if now > latest_t:
-            print(f"{now:%H:%M} ET: started after {latest_t:%H:%M} -- "
-                  "missed the 15:50 window, NOT trading today")
+        if win == "skip_late":
+            W.log_run("stocks", now, "skip_late",
+                      f"started {now:%H:%M} ET, after "
+                      f"{S.STOCK_WINDOW_LATEST_ET[0]:02d}:"
+                      f"{S.STOCK_WINDOW_LATEST_ET[1]:02d}; NOT trading "
+                      f"today; pending {todo}")
             log_equity(b, state, today.isoformat(), a.dry_run)
             ledger.save(state)
             return
+        missed = W.missed_days(days, chk.get("qqq"), today,
+                               (state["inception"] or {}).get("date"))
+        if missed:
+            W.log_run("stocks", now, "missed_days",
+                      " ".join(d.isoformat() for d in missed))
     do_mom = pending["momentum"] or a.preview_momentum
     prep = momentum_prepare(b, today) if do_mom else None
     if not a.dry_run:
@@ -298,6 +330,7 @@ def cmd_stocks(a):
         if not market.clock(b)["is_open"]:
             print("Market closed at 15:50 ET (early close) -- no stock check "
                   "today")
+            W.log_run("stocks", market.now_et(), "early_close", "")
             log_equity(b, state, today.isoformat(), a.dry_run)
             ledger.save(state)
             return
@@ -328,6 +361,9 @@ def cmd_stocks(a):
         for oid in wheel_sleeve.run(a.dry_run):
             X.track_external(state, "wheel", b.get_order(oid),
                              "wheel_bot order")
+    W.log_run("stocks", market.now_et(), "checked",
+              ",".join(k for k, v in pending.items() if v) or "dry-run",
+              a.dry_run)
     if not a.dry_run:
         ledger.save(state)
         for o in X.settle(b, state):
@@ -343,19 +379,32 @@ def cmd_btc(a):
     b = _connect()
     state = ledger.load()
     _prepare(b, state, a.dry_run)
-    today = datetime.now(timezone.utc).date().isoformat()
+    now = _utcnow()
+    today = now.date().isoformat()
     if state["checks"].get("btc") == today and not a.dry_run:
         print(f"{today} UTC: BTC already checked today -- idempotent exit")
+        W.log_run("btc", now, "idempotent", "already checked today")
         return
-    print(f"=== btc run {datetime.now(timezone.utc):%Y-%m-%d %H:%M} UTC"
+    win = W.btc_window(now)
+    if win != "now" and not a.dry_run:
+        W.log_run("btc", now, win,
+                  f"started {now:%H:%M} UTC, outside "
+                  f"{S.BTC_CHECK_UTC[0]:02d}:{S.BTC_CHECK_UTC[1]:02d}-"
+                  f"{S.BTC_WINDOW_LATEST_UTC[0]:02d}:"
+                  f"{S.BTC_WINDOW_LATEST_UTC[1]:02d} UTC; NOT trading")
+        return
+    print(f"=== btc run {now:%Y-%m-%d %H:%M} UTC"
           f"{' (DRY RUN)' if a.dry_run else ''} ===")
     if not a.dry_run:                 # mark BEFORE trading (see cmd_stocks)
         state["checks"]["btc"] = today
         ledger.save(state)
-    btc_sleeve(b, state, today, a.dry_run)
+    detail = btc_sleeve(b, state, today, a.dry_run)
     if not a.dry_run:
         X.settle(b, state)
     ledger.save(state)
+    action = "skip_price_mismatch" if detail.startswith("skip_") \
+        else "checked"
+    W.log_run("btc", now, action, detail, a.dry_run)
 
 
 def cmd_status(a):

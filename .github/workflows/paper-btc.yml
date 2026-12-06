@@ -1,11 +1,18 @@
 # Paper portfolio -- BTC 12m trend (15%), PAPER_PLAN_2026-11.md. Alpaca
-# PAPER only. Checks daily at 00:10 UTC. The 00:40 backup is a no-op if the
-# 00:10 run already checked that UTC day (idempotent).
+# PAPER only. Check daily at 00:10 UTC.
+#
+# Scheduling (rewritten 2026-12-05): GitHub cron started this job at 15:52,
+# 21:23, 00:54 and 07:27 UTC in the first live week (one UTC day never ran).
+# Retry window: triggers every 10 min 00:10-01:50 UTC; a run starting
+# outside 00:10-02:00 UTC skips trading and logs it (logs/run_log.csv);
+# the first run inside the window checks, the rest exit idempotently. Backup
+# scheduler: scripts/launchd/ (owner's Mac). Before any trade the Alpaca
+# price is cross-checked against Coinbase + Kraken (portfolio/market.py).
 name: paper-btc
 on:
   schedule:
-    - cron: "10 0 * * *"
-    - cron: "40 0 * * *"      # backup
+    - cron: "10,20,30,40,50 0 * * *"
+    - cron: "0,10,20,30,40,50 1 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -23,6 +30,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"

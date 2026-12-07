@@ -1,0 +1,2 @@
+time_utc,job,local_time,action,detail
+2026-12-07T00:15:29+00:00,btc,2026-12-07T00:15:28+00:00,checked,"signal CASH, no trade; now: alpaca 46,543.87 vs ref median 46,501.04 (+0.09%; coinbase 46,499.18, kraken 46,502.90); 252d ago: alpaca 65,777.59 vs ref median 65,771.99 (+0.01%; coinbase 65,771.99)"

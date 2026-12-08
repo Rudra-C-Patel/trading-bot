@@ -5,3 +5,4 @@ time_utc,job,local_time,action,detail
 2026-12-07T09:29:01+00:00,btc,2026-12-07T09:29:01+00:00,idempotent,already checked today
 2026-12-07T20:50:02+00:00,stocks,2026-12-07T15:50:02-05:00,checked,"qqq,wheel"
 2026-12-07T20:50:32+00:00,stocks,2026-12-07T15:50:32-05:00,idempotent,already checked today
+2026-12-08T06:20:28+00:00,stocks,2026-12-08T01:20:28-05:00,skip_early,"started 01:20 ET, before the 15:00 window; pending qqq,wheel"

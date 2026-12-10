@@ -20,9 +20,12 @@
 #     owner's Mac at 15:25 and 15:40 ET (scripts/dispatch_paper.sh).
 #   * Extra triggers are harmless: the concurrency group serializes runs,
 #     and each component is marked "checked" for the day before it trades.
-#   * checkout uses ref: main, so a run that waited in the queue sees the
-#     state the previous run pushed (on 12-03 a queued run checked out the
-#     pre-run commit, re-ran the day on stale state, and failed to push).
+#   * LOGS + STATE LIVE ON THE paper-state BRANCH (since 2026-12-09): the
+#     bot's daily commits no longer land on main, so main's history shows
+#     only human work. Each run checks out paper-state, merges origin/main
+#     for the latest code (fast-forward in practice), then commits and
+#     pushes logs/ and state/ back to paper-state. The concurrency group
+#     serializes runs so pushes never race.
 name: paper-stocks
 on:
   schedule:
@@ -46,7 +49,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: paper-state
+      - name: Sync code from main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+          git merge origin/main --no-edit
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -66,5 +75,5 @@ jobs:
           mkdir -p logs state && git add logs state
           git diff --cached --quiet && exit 0
           git commit -m "paper: stocks run $(date -u +%Y-%m-%dT%H:%MZ)"
-          for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 5; done
+          for i in 1 2 3; do git pull --rebase origin paper-state && git push origin HEAD:paper-state && exit 0; sleep 5; done
           exit 1

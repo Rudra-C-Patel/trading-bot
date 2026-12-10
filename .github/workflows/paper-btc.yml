@@ -8,6 +8,10 @@
 # the first run inside the window checks, the rest exit idempotently. Backup
 # scheduler: scripts/launchd/ (owner's Mac). Before any trade the Alpaca
 # price is cross-checked against Coinbase + Kraken (portfolio/market.py).
+# LOGS + STATE LIVE ON THE paper-state BRANCH (since 2026-12-09): the bot's
+# daily commits no longer land on main, so main's history shows only human
+# work. Each run checks out paper-state, merges origin/main for the latest
+# code, then commits and pushes logs/ and state/ back to paper-state.
 name: paper-btc
 on:
   schedule:
@@ -31,7 +35,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: paper-state
+      - name: Sync code from main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+          git merge origin/main --no-edit
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -51,5 +61,5 @@ jobs:
           mkdir -p logs state && git add logs state
           git diff --cached --quiet && exit 0
           git commit -m "paper: btc run $(date -u +%Y-%m-%dT%H:%MZ)"
-          for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 5; done
+          for i in 1 2 3; do git pull --rebase origin paper-state && git push origin HEAD:paper-state && exit 0; sleep 5; done
           exit 1

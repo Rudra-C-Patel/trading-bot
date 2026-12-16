@@ -36,3 +36,4 @@ time_utc,job,local_time,action,detail
 2026-12-16T11:43:22+00:00,btc,2026-12-16T11:43:22+00:00,skip_late,"started 11:43 UTC, outside 00:10-02:00 UTC; NOT trading"
 2026-12-16T12:05:41+00:00,btc,2026-12-16T12:05:41+00:00,skip_late,"started 12:05 UTC, outside 00:10-02:00 UTC; NOT trading"
 2026-12-16T20:50:02+00:00,stocks,2026-12-16T15:50:02-05:00,checked,"qqq,wheel"
+2026-12-16T20:50:35+00:00,stocks,2026-12-16T15:50:35-05:00,idempotent,already checked today

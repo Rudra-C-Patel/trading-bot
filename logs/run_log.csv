@@ -60,3 +60,4 @@ time_utc,job,local_time,action,detail
 2026-12-19T05:00:20+00:00,btc,2026-12-19T05:00:20+00:00,idempotent,already checked today
 2026-12-19T05:56:13+00:00,btc,2026-12-19T05:56:13+00:00,idempotent,already checked today
 2026-12-20T00:15:30+00:00,btc,2026-12-20T00:15:30+00:00,checked,"signal CASH, no trade; now: alpaca 46,902.07 vs ref median 46,882.49 (+0.04%; coinbase 46,885.17, kraken 46,879.80); 252d ago: alpaca 72,994.50 vs ref median 72,994.13 (+0.00%; coinbase 72,994.13)"
+2026-12-20T04:51:48+00:00,btc,2026-12-20T04:51:48+00:00,idempotent,already checked today

@@ -76,3 +76,4 @@ time_utc,job,local_time,action,detail
 2026-12-23T06:54:28+00:00,btc,2026-12-23T06:54:28+00:00,skip_late,"started 06:54 UTC, outside 00:10-02:00 UTC; NOT trading"
 2026-12-23T23:38:21+00:00,stocks,2026-12-23T18:38:21-05:00,skip_late,"started 18:38 ET, after 15:58; NOT trading today; pending qqq,wheel"
 2026-12-24T00:00:09+00:00,stocks,2026-12-23T19:00:09-05:00,skip_late,"started 19:00 ET, after 15:58; NOT trading today; pending qqq,wheel"
+2026-12-24T05:56:50+00:00,btc,2026-12-24T05:56:50+00:00,skip_late,"started 05:56 UTC, outside 00:10-02:00 UTC; NOT trading"

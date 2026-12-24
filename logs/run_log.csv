@@ -81,3 +81,4 @@ time_utc,job,local_time,action,detail
 2026-12-24T20:50:00+00:00,stocks,2026-12-24T15:50:00-05:00,early_close,
 2026-12-24T20:50:30+00:00,stocks,2026-12-24T15:50:30-05:00,early_close,
 2026-12-24T23:20:40+00:00,stocks,2026-12-24T18:20:40-05:00,skip_late,"started 18:20 ET, after 15:58; NOT trading today; pending qqq,wheel"
+2026-12-24T23:58:17+00:00,stocks,2026-12-24T18:58:17-05:00,skip_late,"started 18:58 ET, after 15:58; NOT trading today; pending qqq,wheel"

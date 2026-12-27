@@ -91,3 +91,4 @@ time_utc,job,local_time,action,detail
 2026-12-26T05:44:30+00:00,btc,2026-12-26T05:44:30+00:00,skip_late,"started 05:44 UTC, outside 00:10-02:00 UTC; NOT trading"
 2026-12-26T06:59:35+00:00,btc,2026-12-26T06:59:35+00:00,skip_late,"started 06:59 UTC, outside 00:10-02:00 UTC; NOT trading"
 2026-12-27T05:35:23+00:00,btc,2026-12-27T05:35:23+00:00,skip_late,"started 05:35 UTC, outside 00:10-02:00 UTC; NOT trading"
+2026-12-27T06:52:52+00:00,btc,2026-12-27T06:52:52+00:00,skip_late,"started 06:52 UTC, outside 00:10-02:00 UTC; NOT trading"

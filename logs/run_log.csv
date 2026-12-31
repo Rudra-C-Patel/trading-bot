@@ -106,3 +106,4 @@ time_utc,job,local_time,action,detail
 2026-12-30T07:38:34+00:00,btc,2026-12-30T07:38:34+00:00,skip_late,"started 07:38 UTC, outside 00:10-02:00 UTC; NOT trading"
 2026-12-30T20:50:01+00:00,stocks,2026-12-30T15:50:01-05:00,checked,"qqq,wheel"
 2026-12-30T20:50:30+00:00,stocks,2026-12-30T15:50:30-05:00,idempotent,already checked today
+2026-12-31T00:15:38+00:00,btc,2026-12-31T00:15:37+00:00,checked,"signal CASH, no trade; now: alpaca 49,904.50 vs ref median 49,961.60 (-0.11%; coinbase 49,961.10, kraken 49,962.10); 252d ago: alpaca 77,827.47 vs ref median 77,798.01 (+0.04%; coinbase 77,798.01)"

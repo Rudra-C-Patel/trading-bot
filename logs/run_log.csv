@@ -121,3 +121,4 @@ time_utc,job,local_time,action,detail
 2027-01-01T06:42:18+00:00,btc,2027-01-01T06:42:18+00:00,idempotent,already checked today
 2027-01-01T07:52:59+00:00,btc,2027-01-01T07:52:59+00:00,idempotent,already checked today
 2027-01-02T00:25:58+00:00,stocks,2027-01-01T19:25:58-05:00,not_trading_day,
+2027-01-02T01:07:21+00:00,stocks,2027-01-01T20:07:21-05:00,not_trading_day,

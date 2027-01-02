@@ -123,3 +123,4 @@ time_utc,job,local_time,action,detail
 2027-01-02T00:25:58+00:00,stocks,2027-01-01T19:25:58-05:00,not_trading_day,
 2027-01-02T01:07:21+00:00,stocks,2027-01-01T20:07:21-05:00,not_trading_day,
 2027-01-02T05:57:49+00:00,btc,2027-01-02T05:57:49+00:00,skip_late,"started 05:57 UTC, outside 00:10-02:00 UTC; NOT trading"
+2027-01-02T07:31:55+00:00,btc,2027-01-02T07:31:55+00:00,skip_late,"started 07:31 UTC, outside 00:10-02:00 UTC; NOT trading"
